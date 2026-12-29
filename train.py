@@ -88,11 +88,26 @@ def build_pipeline(model):
 
 
 def metrics(y_true, y_pred):
+    y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
+    nonzero = y_true > 0
+    error = np.abs(y_true[nonzero] - y_pred[nonzero]) / y_true[nonzero]
     return {
         "MAE": mean_absolute_error(y_true, y_pred),
         "RMSE": np.sqrt(mean_squared_error(y_true, y_pred)),
         "R2": r2_score(y_true, y_pred),
+        # Relative measures: fair when crops have very different scales.
+        "RMSLE": np.sqrt(mean_squared_error(np.log1p(y_true), np.log1p(y_pred))),
+        "Median % error": np.median(error) * 100,
     }
+
+
+def baseline_predict(history, rows):
+    """Past average yield of the same crop in the same state."""
+    by_pair = history.groupby(["crop", "state"])[TARGET].mean()
+    by_crop = history.groupby("crop")[TARGET].mean()
+    overall = history[TARGET].mean()
+    return np.array([by_pair.get((c, s), by_crop.get(c, overall))
+                     for c, s in zip(rows["crop"], rows["state"])])
 
 
 def select_model(train, val, test):
@@ -111,7 +126,7 @@ def select_model(train, val, test):
         fitted = build_pipeline(model).fit(train[FEATURES], train[TARGET])
         results[name] = metrics(val[TARGET], fitted.predict(val[FEATURES]))
 
-    comparison = pd.DataFrame(results).T.sort_values("MAE")
+    comparison = pd.DataFrame(results).T.sort_values("RMSLE")
     best_name = comparison.index[0]
     best = build_pipeline(models[best_name])
     history = pd.concat([train, val])
@@ -141,7 +156,11 @@ def main():
     final = metrics(test[TARGET], pred)
     print(f"\nBest model: {best_name}")
     print("Test results:", {k: round(float(v), 3) for k, v in final.items()})
-    pd.DataFrame([{"model": best_name, **final}]).to_csv(
+    base = metrics(test[TARGET],
+                   baseline_predict(pd.concat([train, val]), test))
+    print("Baseline:    ", {k: round(float(v), 3) for k, v in base.items()})
+    pd.DataFrame([{"model": best_name, **final},
+                  {"model": "Baseline (past average)", **base}]).to_csv(
         out / "test_metrics.csv", index=False)
 
     scored = test.assign(prediction=pred,

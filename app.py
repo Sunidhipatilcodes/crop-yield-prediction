@@ -67,6 +67,10 @@ with predict_tab:
                               value=float(typical["pesticide_per_area"]),
                               key=f"pest-{key}")
 
+    right.caption("In this dataset the fertilizer and pesticide rates are the "
+                  "same for all records in a year, so changing them is not a "
+                  "reliable test of their effect.")
+
     if st.button("Predict yield", type="primary"):
         row = pd.DataFrame([[crop, state, season, year, area, rain, fert, pest]],
                            columns=FEATURES)
@@ -78,8 +82,8 @@ with predict_tab:
 
 with results_tab:
     st.subheader(f"Selected model: {best_name}")
-    for col, (label, value) in zip(st.columns(3),
-                                   metrics(actual, predicted).items()):
+    scores = metrics(actual, predicted)
+    for col, (label, value) in zip(st.columns(len(scores)), scores.items()):
         col.metric(f"Test {label}", f"{value:,.3f}")
     st.write("Validation comparison")
     st.dataframe(comparison.round(3))

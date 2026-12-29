@@ -37,13 +37,13 @@ The app trains the model on first load and caches it.
 - Target is log-transformed because yield is highly skewed.
 - Split by year: oldest for training, then validation, newest for testing.
 - Models: Ridge, Decision Tree, Random Forest, Gradient Boosting.
-- The model with the lowest validation MAE is retrained and tested once.
+- The model with the lowest validation RMSLE (a relative error) is retrained and tested once.
 
 ## Outputs (in `outputs/`)
 | File | Contents |
 |---|---|
-| model_comparison.csv | Validation MAE, RMSE, R2 for each model |
-| test_metrics.csv | Test scores of the chosen model |
+| model_comparison.csv | Validation scores for each model |
+| test_metrics.csv | Test scores of the chosen model and a baseline |
 | error_by_crop.csv | Error for each crop |
 | actual_vs_predicted.png | Prediction plot |
 | feature_importance.png | Permutation importance |
@@ -56,6 +56,9 @@ python predict.py --crop Rice --state Punjab --season Kharif --year 2020 \
 ```
 
 ## Limitations
+- Fertilizer and pesticide per area are the same for all records in a year,
+  so their effect cannot be learned from this dataset.
+- Coconut yields are far larger than other crops and dominate MAE, RMSE and R2.
 - State-level data hides differences between districts and farms.
 - Annual rainfall ignores when the rain fell.
 - No soil or temperature information.
